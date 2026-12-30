@@ -5,8 +5,8 @@ import { startHarness } from './lib/harness.mjs'
 const harness = await startHarness({ groups: 2, nodes: 2 })
 try {
   for (const width of [375, 1280]) {
-    for (const enabled of [false, true]) {
-      harness.mock.kernelSecret = enabled ? (width === 375 ? '' : 'fixture') : undefined
+    for (const secret of [undefined, '', 'fixture']) {
+      harness.mock.kernelSecret = secret
       const page = await harness.openProxiesPage({
         viewport: { width },
         settings: { 'config/split-overview-page': 'true' },
@@ -18,7 +18,7 @@ try {
       )
       const button =
         "[...document.querySelectorAll('button')].find(b=>b.hasAttribute('data-kernel-tab'))"
-      if (enabled) {
+      if (secret !== undefined) {
         assert.notEqual(null, await waitFor(() => page.evaluate('!!' + button)))
         const clickTab = async (index) => {
           let point
@@ -36,13 +36,15 @@ try {
           const { x, y } = JSON.parse(point)
           await page.click(x, y)
         }
+        await page.evaluate('document.fonts.ready.then(()=>true)')
+        await new Promise((resolve) => setTimeout(resolve, 500))
         await clickTab(1)
         const selector = width < 768 ? 'article' : 'table'
         assert.notEqual(
           null,
           await waitFor(() =>
             page.evaluate(
-              `[...document.querySelectorAll('${selector}')].some(el=>el.offsetWidth && el.innerText.includes('1602') && el.innerText.includes('203.0.113.3') && el.scrollWidth<=el.clientWidth)`,
+              `[...document.querySelectorAll('${selector}')].some(el=>el.offsetWidth && !el.innerText.includes('ESTABLISHED') && el.innerText.includes('1602') && el.innerText.includes('203.0.113.3') && el.scrollWidth<=el.clientWidth)`,
             ),
           ),
         )

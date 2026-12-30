@@ -47,7 +47,6 @@
             <thead class="bg-base-100 sticky top-0">
               <tr>
                 <th>{{ t('flowProtocol') }}</th>
-                <th>{{ t('flowState') }}</th>
                 <th>NAT</th>
                 <th>{{ t('flowDirection') }}</th>
                 <th>{{ t('flowSource') }}</th>
@@ -76,14 +75,17 @@
                     class="font-medium uppercase"
                   >
                     {{ row.protocol }}
-                    <div class="text-base-content/50 text-xs normal-case">
+                    <div
+                      v-if="row.zone"
+                      class="text-base-content/50 text-xs normal-case"
+                    >
                       {{ t('flowZone') }} {{ row.zone }}
                     </div>
-                  </td>
-                  <td rowspan="2">
-                    <span class="badge badge-sm badge-soft badge-success">{{
-                      row.state || '—'
-                    }}</span>
+                    <span
+                      v-if="showState(row)"
+                      class="block text-xs normal-case"
+                      >{{ row.state || '—' }}</span
+                    >
                   </td>
                   <td rowspan="2">{{ nat(row) }}</td>
                 </template>
@@ -110,8 +112,8 @@
           <div class="flex items-center gap-2">
             <strong class="uppercase">{{ row.protocol }}</strong>
             <span
-              v-if="row.state"
-              class="badge badge-sm badge-soft badge-success"
+              v-if="showState(row)"
+              class="badge badge-sm badge-soft"
               >{{ row.state }}</span
             >
             <span
@@ -119,7 +121,9 @@
               class="badge badge-sm badge-soft badge-primary"
               >{{ nat(row) }}</span
             >
-            <span class="text-base-content/55 ml-auto text-xs"
+            <span
+              v-if="row.zone"
+              class="text-base-content/55 ml-auto text-xs"
               >{{ t('flowZone') }} {{ row.zone }}</span
             >
           </div>
@@ -186,6 +190,7 @@ type Flow = {
 const directions = ['original', 'reply'] as const
 const labels = ['flowBytes', 'flowPackets', 'flowRate'] as const
 const nat = (row: Flow) => [row.dnat && 'DNAT', row.snat && 'SNAT'].filter(Boolean).join(' ')
+const showState = (row: Flow) => row.state && row.state !== 'ESTABLISHED'
 const counters = (leg: Leg) => [
   leg.bytes === null ? '—' : prettyBytesHelper(Number(leg.bytes)),
   leg.packets ?? '—',
