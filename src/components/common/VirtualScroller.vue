@@ -48,13 +48,15 @@ import { usePaddingForViews } from '@/composables/use-padding-for-views'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { computed, nextTick, ref } from 'vue'
 
-const { paddingTop, paddingBottom } = usePaddingForViews({
+const { paddingTop: barHeight, paddingBottom } = usePaddingForViews({
   offsetTop: 0,
   offsetBottom: 0,
 })
+const paddingTop = computed(() => (props.inset ? 0 : barHeight.value))
 const parentRef = ref<HTMLElement | null>(null)
 const props = withDefaults(
   defineProps<{
+    inset?: boolean
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     data: any[]
     size?: number

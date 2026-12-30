@@ -3,9 +3,9 @@
     class="relative flex size-full flex-col overflow-hidden"
     :style="!isConnectionCard && padding"
   >
-    <KernelConnections>
+    <KernelConnections v-slot="{ supported }">
       <template v-if="isConnectionCard">
-        <ConnectionCardList />
+        <ConnectionCardList :inset="supported" />
       </template>
       <template v-else>
         <ConnectionCtrl />

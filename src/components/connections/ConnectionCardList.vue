@@ -1,5 +1,6 @@
 <template>
   <VirtualScroller
+    :inset="inset"
     :data="listItems"
     :size="size"
     :get-item-key="getItemKey"
@@ -41,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+defineProps<{ inset?: boolean }>()
 import { getConnectionDisplayValue } from '@/assembly/connections'
 import {
   expandedConnectionCardGroupIds,

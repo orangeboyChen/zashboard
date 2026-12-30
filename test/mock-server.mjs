@@ -198,7 +198,10 @@ export const createMockServer = async ({
       return json(res, control)
     }
 
-    if (req.headers.authorization === 'Bearer fixture') {
+    if (
+      server.kernelSecret !== undefined &&
+      req.headers.authorization === (server.kernelSecret ? 'Bearer fixture' : undefined)
+    ) {
       if (pathname === '/observability/v1/capabilities')
         return json(res, {
           kernel: { enabled: true, allowed: true, available: true, intervalSeconds: 5 },
@@ -313,6 +316,12 @@ export const createMockServer = async ({
   const actualPort = server.address().port
 
   return {
+    set kernelSecret(value) {
+      server.kernelSecret = value
+    },
+    get kernelSecret() {
+      return server.kernelSecret
+    },
     ...fixture,
     url: `http://127.0.0.1:${actualPort}`,
     port: actualPort,
