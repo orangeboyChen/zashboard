@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+const kernelFixture = JSON.parse(readFileSync(new URL('./kernel.json', import.meta.url), 'utf8'))
 /*
  * 模拟 mihomo 的 Clash API,用来造出「代理组特别多」的现场(见 issue #784)。
  *
@@ -196,6 +198,13 @@ export const createMockServer = async ({
       return json(res, control)
     }
 
+    if (req.headers.authorization === 'Bearer fixture') {
+      if (pathname === '/observability/v1/capabilities')
+        return json(res, {
+          kernel: { enabled: true, allowed: true, available: true, intervalSeconds: 5 },
+        })
+      if (pathname === '/observability/v1/kernel') return json(res, kernelFixture)
+    }
     if (pathname === '/version') return json(res, { version: 'v1.19.0', meta: true })
     if (pathname === '/configs') {
       // 跟 mihomo 的 PATCH 一样:没送到的字段保持原样,tun 里的子字段也是

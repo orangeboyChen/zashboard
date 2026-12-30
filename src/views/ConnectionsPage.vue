@@ -3,18 +3,21 @@
     class="relative flex size-full flex-col overflow-hidden"
     :style="!isConnectionCard && padding"
   >
-    <template v-if="isConnectionCard">
-      <ConnectionCardList />
-    </template>
-    <template v-else>
-      <ConnectionCtrl />
-      <ConnectionTable />
-    </template>
-    <ConnectionDetails />
+    <KernelConnections>
+      <template v-if="isConnectionCard">
+        <ConnectionCardList />
+      </template>
+      <template v-else>
+        <ConnectionCtrl />
+        <ConnectionTable />
+      </template>
+      <ConnectionDetails />
+    </KernelConnections>
   </div>
 </template>
 
 <script setup lang="ts">
+import KernelConnections from './KernelConnections.vue'
 import { setConnectionGeoIPEnabled } from '@/api/connection-geoip'
 import ConnectionCardList from '@/components/connections/ConnectionCardList.vue'
 import ConnectionDetails from '@/components/connections/ConnectionDetails.vue'

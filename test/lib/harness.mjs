@@ -62,7 +62,7 @@ export const startHarness = async ({
             protocol: 'http',
             host: '127.0.0.1',
             port: String(mock.port),
-            password: '',
+            password: mock.kernel ? 'fixture' : '',
             secondaryPath: '',
             label: 'perf',
           },
