@@ -22,6 +22,7 @@ const en = {
   flowNoNat: 'No NAT',
   flowNoState: 'No state',
   flowConnection: 'Connection',
+  flowSortTotal: 'Total for both directions',
   flowLoading: 'Loading…',
   flowDenied: 'Access denied',
   flowUnavailable: 'Kernel connections unavailable',

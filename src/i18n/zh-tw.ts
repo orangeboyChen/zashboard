@@ -24,6 +24,7 @@ const zhTW: LANG_MESSAGE = {
   flowNoNat: '無 NAT',
   flowNoState: '無狀態',
   flowConnection: '連線',
+  flowSortTotal: '雙向總計',
   flowLoading: '載入中…',
   flowDenied: '存取被拒',
   flowUnavailable: '核心連線無法使用',

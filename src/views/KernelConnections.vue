@@ -99,129 +99,147 @@
         >
           {{ message || t('noData') }}
         </div>
-        <div
+        <ConnectionTableFrame
           v-else-if="!isConnectionCard"
-          class="base-container isolate min-h-0 flex-1 overflow-auto backdrop-blur-none!"
+          class="min-h-0 flex-1"
           data-kernel-table-container
         >
-          <div class="table-glass min-w-min pb-6">
-            <table
-              :class="['table', tableSize === TABLE_SIZE.LARGE ? 'table-sm' : 'table-xs']"
-              data-kernel-table
+          <thead
+            class="bg-base-100 border-base-300/60 sticky top-0 z-30 border-b backdrop-blur-none!"
+          >
+            <tr
+              v-for="headerGroup in kernelTable.getHeaderGroups()"
+              :key="headerGroup.id"
             >
-              <thead
-                class="bg-base-100 border-base-300/60 sticky top-0 z-30 border-b backdrop-blur-none!"
+              <th
+                v-for="header in headerGroup.headers"
+                :key="header.id"
+                scope="col"
+                class="relative cursor-pointer select-none"
+                :aria-sort="
+                  header.column.getIsSorted() === 'asc'
+                    ? 'ascending'
+                    : header.column.getIsSorted() === 'desc'
+                      ? 'descending'
+                      : 'none'
+                "
+                :title="
+                  header.column.id === 'flowBytes' ||
+                  header.column.id === 'flowPackets' ||
+                  header.column.id === 'flowRate'
+                    ? t('flowSortTotal')
+                    : undefined
+                "
+                :data-kernel-column="header.column.id"
+                tabindex="0"
+                @click="header.column.getToggleSortingHandler()?.($event)"
+                @keydown.enter.prevent="header.column.getToggleSortingHandler()?.($event)"
+                @keydown.space.prevent="header.column.getToggleSortingHandler()?.($event)"
               >
-                <tr>
-                  <th scope="col">{{ t('flowProtocol') }}</th>
-                  <th scope="col">NAT</th>
-                  <th scope="col">{{ t('flowConnection') }}</th>
-                  <th
-                    v-for="label in labels"
-                    :key="label"
-                    scope="col"
-                  >
-                    {{ t(label) }}
-                  </th>
-                </tr>
-              </thead>
-              <tbody v-if="!filteredRows.length">
-                <tr>
-                  <td
-                    colspan="6"
-                    class="text-base-content/50 h-90"
-                  >
-                    <div
-                      role="status"
-                      class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center"
-                    >
-                      <CircleStackIcon class="size-10 opacity-60" />
-                      <div class="text-base">{{ t('noData') }}</div>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-              <tbody
-                v-for="(row, index) in filteredRows"
-                :key="index"
-                class="group"
-                data-kernel-flow
+                <ConnectionTableHeaderContent :sorted="header.column.getIsSorted()">
+                  <FlexRender
+                    :render="header.column.columnDef.header"
+                    :props="header.getContext()"
+                  />
+                </ConnectionTableHeaderContent>
+              </th>
+            </tr>
+          </thead>
+          <tbody v-if="!filteredRows.length">
+            <tr>
+              <td
+                colspan="6"
+                class="text-base-content/50 h-90"
               >
-                <tr
-                  v-for="name in directions"
-                  :key="name"
-                  :class="index % 2 === 0 && 'table-row-stripe'"
-                  :style="{ height: (tableSize === TABLE_SIZE.LARGE ? 40 : 36) + 'px' }"
-                  class="group-hover:bg-(--table-hover)!"
+                <div
+                  role="status"
+                  class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center"
                 >
-                  <template v-if="name === 'original'">
-                    <td
-                      rowspan="2"
-                      class="text-sm whitespace-nowrap"
+                  <CircleStackIcon class="size-10 opacity-60" />
+                  <div class="text-base">{{ t('noData') }}</div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+          <tbody
+            v-for="(row, index) in sortedRows"
+            :key="index"
+            class="group"
+            data-kernel-flow
+          >
+            <tr
+              v-for="name in directions"
+              :key="name"
+              :class="index % 2 === 0 && 'table-row-stripe'"
+              :style="{ height: rowHeight + 'px' }"
+              class="group-hover:bg-(--table-hover)!"
+            >
+              <template v-if="name === 'original'">
+                <td
+                  rowspan="2"
+                  class="text-sm whitespace-nowrap"
+                >
+                  <div class="flex items-center gap-1.5">
+                    <HighlightText
+                      :text="row.protocol.toUpperCase()"
+                      :filter="search"
+                    />
+                    <span
+                      v-if="networkLabel(row)"
+                      class="badge badge-sm badge-soft"
+                      data-flow-network
+                      >{{ networkLabel(row) }}</span
                     >
-                      <div class="flex items-center gap-1.5">
-                        <HighlightText
-                          :text="row.protocol.toUpperCase()"
-                          :filter="search"
-                        />
-                        <span
-                          v-if="networkLabel(row)"
-                          class="badge badge-sm badge-soft"
-                          data-flow-network
-                          >{{ networkLabel(row) }}</span
-                        >
-                      </div>
-                      <div
-                        v-if="row.zone"
-                        class="text-base-content/50 text-xs"
-                      >
-                        {{ t('flowZone') }} {{ row.zone }}
-                      </div>
-                      <div
-                        v-if="showState(row)"
-                        class="text-xs"
-                      >
-                        <HighlightText
-                          :text="row.state"
-                          :filter="search"
-                        />
-                      </div>
-                    </td>
-                    <td
-                      rowspan="2"
-                      class="text-sm whitespace-nowrap"
-                    >
-                      <HighlightText
-                        :text="nat(row)"
-                        :filter="search"
-                      />
-                    </td>
-                    <td
-                      rowspan="2"
-                      class="py-0! text-sm whitespace-nowrap"
-                    >
-                      <KernelFlowEndpoints
-                        class="min-w-80"
-                        data-kernel-endpoints
-                        :style="{ height: (tableSize === TABLE_SIZE.LARGE ? 80 : 72) + 'px' }"
-                        :original="row.original"
-                        :reply="row.reply"
-                        :filter="search"
-                      />
-                    </td>
-                  </template>
-                  <td
-                    v-for="(value, i) in counters(row[name])"
-                    :key="i"
-                    class="min-w-20 text-sm whitespace-nowrap"
+                  </div>
+                  <div
+                    v-if="row.zone"
+                    class="text-base-content/50 text-xs"
                   >
-                    {{ value }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+                    {{ t('flowZone') }} {{ row.zone }}
+                  </div>
+                  <div
+                    v-if="showState(row)"
+                    class="text-xs"
+                  >
+                    <HighlightText
+                      :text="row.state"
+                      :filter="search"
+                    />
+                  </div>
+                </td>
+                <td
+                  rowspan="2"
+                  class="text-sm whitespace-nowrap"
+                >
+                  <HighlightText
+                    :text="nat(row)"
+                    :filter="search"
+                  />
+                </td>
+                <td
+                  rowspan="2"
+                  class="py-0! text-sm whitespace-nowrap"
+                >
+                  <KernelFlowEndpoints
+                    class="min-w-80"
+                    data-kernel-endpoints
+                    :style="{ height: rowHeight * 2 + 'px' }"
+                    :original="row.original"
+                    :reply="row.reply"
+                    :filter="search"
+                  />
+                </td>
+              </template>
+              <td
+                v-for="(value, i) in counters(row[name])"
+                :key="i"
+                class="min-w-20 text-sm whitespace-nowrap"
+              >
+                {{ value }}
+              </td>
+            </tr>
+          </tbody>
+        </ConnectionTableFrame>
         <div
           v-else-if="!filteredRows.length"
           role="status"
@@ -231,7 +249,7 @@
         </div>
         <template v-else>
           <article
-            v-for="(row, index) in filteredRows"
+            v-for="(row, index) in sortedRows"
             :key="index"
             class="base-container mb-2 shrink-0 p-3"
             data-kernel-flow
@@ -313,13 +331,26 @@
 </template>
 <script setup lang="ts">
 import { usePaddingForViews } from '@/composables/use-padding-for-views'
-import { isConnectionCard, tableSize } from '@/store/settings'
-import { TABLE_SIZE } from '@/constant'
+import { isConnectionCard } from '@/store/settings'
 import TextInput from '@/components/common/TextInput.vue'
 import SelectInput from '@/components/common/SelectInput.vue'
 import HighlightText from '@/components/common/HighlightText.vue'
 import KernelFlowEndpoints from '@/components/connections/KernelFlowEndpoints.vue'
+import ConnectionTableFrame from '@/components/connections/ConnectionTableFrame.vue'
+import ConnectionTableHeaderContent from '@/components/connections/ConnectionTableHeaderContent.vue'
+import { useConnectionTableLayout } from '@/composables/use-connection-table-layout'
+import { useStorage } from '@/composables/use-storage'
+import {
+  FlexRender,
+  getCoreRowModel,
+  getSortedRowModel,
+  isFunction,
+  useVueTable,
+  type ColumnDef,
+  type SortingState,
+} from '@tanstack/vue-table'
 import { toSearchRegex } from '@/helper/search'
+import { getCachedEndpointLabel } from '@/helper/source-ip'
 import * as ipaddr from 'ipaddr.js'
 import {
   ArrowLeftIcon,
@@ -335,6 +366,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 const { paddingTop, paddingBottom } = usePaddingForViews({ offsetTop: 0, offsetBottom: 0 })
 const { t } = useI18n()
+const { rowHeight } = useConnectionTableLayout()
 type Leg = {
   src: string
   dst: string
@@ -482,7 +514,7 @@ const networkLabel = (row: Flow) => {
 const matchesNetwork = (row: Flow, filter: string) => {
   const network = networks.value.get(row)
   return filter === 'external'
-    ? network !== 'internal' && network !== 'unknown'
+    ? network === 'inbound' || network === 'outbound' || network === 'external'
     : network === filter
 }
 
@@ -499,12 +531,15 @@ const filteredRows = computed(() => {
       !matcher ||
       matcher.testAny([
         row.protocol.toUpperCase(),
+        networkLabel(row),
         row.state || t('flowNoState'),
         nat(row) || t('flowNoNat'),
         ...(row.zone ? [t('flowZone') + ' ' + row.zone] : []),
         ...directions.flatMap((name) => [
           row[name].src,
           row[name].dst,
+          getCachedEndpointLabel(row[name].src) || '',
+          getCachedEndpointLabel(row[name].dst) || '',
           t(name),
           ...counters(row[name]),
         ]),
@@ -512,6 +547,63 @@ const filteredRows = computed(() => {
     )
   })
 })
+// A flow is the sorting unit. Keep its original and reply counters together.
+const total = (row: Flow, field: 'bytes' | 'packets' | 'bytesPerSecond') => {
+  const original = row.original[field]
+  const reply = row.reply[field]
+  if (original === null || reply === null) return undefined
+  const sum = Number(original) + Number(reply)
+  return Number.isFinite(sum) ? sum : undefined
+}
+const columns: ColumnDef<Flow>[] = [
+  { id: 'flowProtocol', header: () => t('flowProtocol'), accessorFn: (row) => row.protocol },
+  { id: 'NAT', header: 'NAT', accessorFn: nat },
+  {
+    id: 'flowConnection',
+    header: () => t('flowConnection'),
+    accessorFn: (row) =>
+      [row.original.src, row.original.dst, row.reply.src, row.reply.dst].join(' '),
+  },
+  {
+    id: 'flowBytes',
+    header: () => t('flowBytes'),
+    accessorFn: (row) => total(row, 'bytes'),
+    sortDescFirst: true,
+    sortUndefined: 'last',
+  },
+  {
+    id: 'flowPackets',
+    header: () => t('flowPackets'),
+    accessorFn: (row) => total(row, 'packets'),
+    sortDescFirst: true,
+    sortUndefined: 'last',
+  },
+  {
+    id: 'flowRate',
+    header: () => t('flowRate'),
+    accessorFn: (row) => total(row, 'bytesPerSecond'),
+    sortDescFirst: true,
+    sortUndefined: 'last',
+  },
+]
+const sorting = useStorage<SortingState>('config/kernel-table-sorting', [])
+const kernelTable = useVueTable({
+  get data() {
+    return filteredRows.value
+  },
+  columns,
+  state: {
+    get sorting() {
+      return sorting.value
+    },
+  },
+  onSortingChange: (updater) => {
+    sorting.value = isFunction(updater) ? updater(sorting.value) : updater
+  },
+  getCoreRowModel: getCoreRowModel(),
+  getSortedRowModel: getSortedRowModel(),
+})
+const sortedRows = computed(() => kernelTable.getRowModel().rows.map((row) => row.original))
 const message = ref('')
 const supported = ref(false)
 const kernel = ref(false)

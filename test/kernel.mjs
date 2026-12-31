@@ -75,6 +75,14 @@ try {
         'config/auto-theme': 'false',
         'config/default-theme': theme || 'light',
         'config/language': 'en-US',
+        'config/source-ip-label-list': JSON.stringify([
+          { key: '192.168.0.2', label: 'Fixture device', id: 'fixture' },
+        ]),
+        'config/resolve-client-hostname': 'true',
+        'cache/reverse-dns-hostnames': JSON.stringify({
+          ['perf\u000010.0.0.3']: { name: 'fixture.example', ts: Date.now() },
+          ['perf\u000010.0.0.7']: { name: 'expired.example', ts: Date.now() - 46 * 60 * 1000 },
+        }),
       },
     })
     await page.evaluate("location.hash = '#/connections'")
@@ -135,9 +143,31 @@ try {
         { left: ['10.0.0.1:50100'], right: ['192.168.0.2:443'] },
         { left: ['10.0.0.7:50101', '203.0.113.8:50101'], right: ['198.51.100.6:443'] },
       ])
+      assert.equal(
+        await page.evaluate(
+          "document.querySelector('[data-kernel-flow]').innerText.includes('fixture.example')",
+        ),
+        true,
+      )
+      assert.equal(
+        await page.evaluate(
+          "document.querySelectorAll('[data-kernel-flow]')[1].innerText.includes('Fixture device')",
+        ),
+        true,
+      )
+      assert.equal(
+        await page.evaluate(
+          "document.querySelectorAll('[data-kernel-flow]')[2].innerText.includes('expired.example')",
+        ),
+        false,
+      )
+      await search(page, 'Fixture device')
+      await expectCount(page, 1)
+      await clickVisible(page, '[data-kernel-reset]')
+      await expectCount(page, 6)
       if (tableMode) {
         const metrics = await page.evaluateJson(`(() => {
-          const table = document.querySelector('[data-kernel-table]')
+          const table = document.querySelector('[data-kernel-table-container] table')
           const groups = [...table.querySelectorAll('[data-kernel-flow]')]
           const headers = [...table.querySelectorAll('th')].map(th => th.innerText.trim())
           return JSON.stringify({
@@ -177,6 +207,59 @@ try {
               `[...document.querySelectorAll('[data-kernel-filter], [data-kernel-search], [data-kernel-reset]')].every(el=>{const r=el.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && r.width>0})`,
             ),
           ),
+        )
+      }
+      if (tableMode) {
+        await page.evaluate(
+          "document.querySelector('[data-kernel-column=flowBytes]').scrollIntoView({block:'nearest',inline:'center'})",
+        )
+        await clickVisible(page, '[data-kernel-column="flowBytes"]')
+        assert.notEqual(
+          null,
+          await waitFor(() =>
+            page.evaluate(
+              "document.querySelector('[data-kernel-column=flowBytes]').getAttribute('aria-sort') === 'descending'",
+            ),
+          ),
+        )
+        assert.equal(
+          await page.evaluate(
+            "document.querySelector('[data-kernel-flow]').innerText.includes('1602')",
+          ),
+          true,
+        )
+        await clickVisible(page, '[data-kernel-column="flowBytes"]')
+        assert.notEqual(
+          null,
+          await waitFor(() =>
+            page.evaluate(
+              "document.querySelector('[data-kernel-column=flowBytes]').getAttribute('aria-sort') === 'ascending'",
+            ),
+          ),
+        )
+        assert.equal(
+          await page.evaluate(
+            "document.querySelector('[data-kernel-flow]').innerText.includes('192.0.2.9')",
+          ),
+          true,
+        )
+        assert.equal(
+          await page.evaluate(
+            "[...document.querySelectorAll('[data-kernel-flow]')].every(group=>group.rows.length===2)",
+          ),
+          true,
+        )
+        await clickVisible(page, '[data-kernel-column="flowBytes"]')
+        assert.notEqual(
+          null,
+          await waitFor(() =>
+            page.evaluate(
+              "document.querySelector('[data-kernel-column=flowBytes]').getAttribute('aria-sort') === 'none'",
+            ),
+          ),
+        )
+        await page.evaluate(
+          "document.querySelector('[data-kernel-table-container]').scrollLeft = 0",
         )
       }
       await selectOption(page, 'protocol', 'TCP')

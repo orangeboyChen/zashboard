@@ -24,6 +24,7 @@ const ru: LANG_MESSAGE = {
   flowNoNat: 'Без NAT',
   flowNoState: 'Без состояния',
   flowConnection: 'Соединение',
+  flowSortTotal: 'Сумма в обоих направлениях',
   flowLoading: 'Загрузка…',
   flowDenied: 'Доступ запрещён',
   flowUnavailable: 'Соединения ядра недоступны',

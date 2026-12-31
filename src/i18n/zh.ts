@@ -24,6 +24,7 @@ const zh: LANG_MESSAGE = {
   flowNoNat: '无 NAT',
   flowNoState: '无状态',
   flowConnection: '连接',
+  flowSortTotal: '双向合计',
   flowLoading: '加载中…',
   flowDenied: '无访问权限',
   flowUnavailable: '内核连接不可用',
