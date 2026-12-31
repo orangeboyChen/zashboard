@@ -1,4 +1,4 @@
-import { getReverseDNSHostname } from '@/helper/reverse-dns'
+import { getCachedReverseDNSHostname, getReverseDNSHostname } from '@/helper/reverse-dns'
 import { sourceIPLabelList } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
 import * as ipaddr from 'ipaddr.js'
@@ -104,4 +104,15 @@ export const getIPLabelFromMap = (ip: string) => {
   if (manualLabel !== null) return manualLabel
 
   return getReverseDNSHostname(ip) ?? ip
+}
+
+// Kernel tuples do not contain hostnames. Use only the same explicit labels
+// or already-cached PTR names as the proxy page; never start a DNS lookup.
+export const getCachedEndpointLabel = (endpoint: string): string | undefined => {
+  const ip = endpoint.startsWith('[')
+    ? endpoint.slice(1, endpoint.indexOf(']'))
+    : endpoint.slice(0, endpoint.lastIndexOf(':'))
+  if (!ipaddr.isValid(stripZone(ip))) return undefined
+  const label = getManualIPLabel(ip) ?? getCachedReverseDNSHostname(ip)
+  return label && label !== ip ? label : undefined
 }

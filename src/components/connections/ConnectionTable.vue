@@ -1,7 +1,9 @@
 <template>
-  <div
-    ref="parentRef"
-    class="base-container isolate m-3 h-full overflow-auto backdrop-blur-none!"
+  <ConnectionTableFrame
+    ref="frameRef"
+    class="m-3 h-full"
+    :manual="isManualTable"
+    :width="tanstackTable.getCenterTotalSize()"
     :class="{
       'select-none': isDragging,
     }"
@@ -10,209 +12,185 @@
     @mouseup="handleMouseUp"
     @mouseleave="handleMouseUp"
   >
-    <div
-      class="table-glass pb-6"
-      :class="isManualTable ? 'min-w-max' : 'min-w-min'"
-    >
-      <table
-        :class="['table', sizeOfTable, isManualTable && 'table-fixed']"
-        :style="
-          isManualTable && {
-            width: `${tanstackTable.getCenterTotalSize()}px`,
-          }
-        "
+    <thead class="bg-base-100 border-base-300/60 sticky top-0 z-30 border-b backdrop-blur-none!">
+      <tr
+        v-for="headerGroup in tanstackTable.getHeaderGroups()"
+        :key="headerGroup.id"
       >
-        <thead
-          class="bg-base-100 border-base-300/60 sticky top-0 z-30 border-b backdrop-blur-none!"
+        <th
+          v-for="header in headerGroup.headers"
+          :key="header.id"
+          :colSpan="header.colSpan"
+          class="relative"
+          :class="[
+            inheritedStyle,
+            header.column.getCanSort() && 'cursor-pointer select-none',
+            header.column.getIsPinned &&
+              header.column.getIsPinned() === 'left' &&
+              'pinned-td sticky left-0 z-20',
+          ]"
+          :style="[
+            isManualTable && {
+              width: `${header.getSize()}px`,
+            },
+          ]"
+          @click="header.column.getToggleSortingHandler()?.($event)"
         >
-          <tr
-            v-for="headerGroup in tanstackTable.getHeaderGroups()"
-            :key="headerGroup.id"
-          >
-            <th
-              v-for="header in headerGroup.headers"
-              :key="header.id"
-              :colSpan="header.colSpan"
-              class="relative"
-              :class="[
-                inheritedStyle,
-                header.column.getCanSort() && 'cursor-pointer select-none',
-                header.column.getIsPinned &&
-                  header.column.getIsPinned() === 'left' &&
-                  'pinned-td sticky left-0 z-20',
-              ]"
-              :style="[
-                isManualTable && {
-                  width: `${header.getSize()}px`,
-                },
-              ]"
-              @click="header.column.getToggleSortingHandler()?.($event)"
+          <ConnectionTableHeaderContent :sorted="header.column.getIsSorted()">
+            <FlexRender
+              v-if="!header.isPlaceholder"
+              :render="header.column.columnDef.header"
+              :props="header.getContext()"
             >
-              <div class="flex items-center gap-1">
-                <FlexRender
-                  v-if="!header.isPlaceholder"
-                  :render="header.column.columnDef.header"
-                  :props="header.getContext()"
+            </FlexRender>
+            <template #controls>
+              <div>
+                <button
+                  v-if="header.column.getCanGroup()"
+                  class="btn btn-xs btn-circle btn-ghost"
+                  @click.stop="() => header.column.getToggleGroupingHandler()()"
                 >
-                </FlexRender>
-                <ArrowUpCircleIcon
-                  class="h-4 w-4"
-                  v-if="header.column.getIsSorted() === 'asc'"
-                />
-                <ArrowDownCircleIcon
-                  class="h-4 w-4"
-                  v-if="header.column.getIsSorted() === 'desc'"
-                />
-                <div>
-                  <button
-                    v-if="header.column.getCanGroup()"
-                    class="btn btn-xs btn-circle btn-ghost"
-                    @click.stop="() => header.column.getToggleGroupingHandler()()"
-                  >
-                    <MagnifyingGlassMinusIcon
-                      v-if="header.column.getIsGrouped()"
-                      class="h-4 w-4"
-                    />
-                    <MagnifyingGlassPlusIcon
-                      v-else
-                      class="h-4 w-4"
-                    />
-                  </button>
-                  <button
-                    v-if="
-                      header.column.id === CONNECTIONS_TABLE_ACCESSOR_KEY.Host ||
-                      header.column.id === CONNECTIONS_TABLE_ACCESSOR_KEY.SniffHost
-                    "
-                    class="btn btn-xs btn-circle btn-ghost"
-                    @click.stop="() => handlePinColumn(header.column)"
-                  >
-                    <MapPinIcon
-                      v-if="header.column.getIsPinned() !== 'left'"
-                      class="h-4 w-4"
-                    />
-                    <XMarkIcon
-                      v-else
-                      class="h-4 w-4"
-                    />
-                  </button>
-                </div>
+                  <MagnifyingGlassMinusIcon
+                    v-if="header.column.getIsGrouped()"
+                    class="h-4 w-4"
+                  />
+                  <MagnifyingGlassPlusIcon
+                    v-else
+                    class="h-4 w-4"
+                  />
+                </button>
+                <button
+                  v-if="
+                    header.column.id === CONNECTIONS_TABLE_ACCESSOR_KEY.Host ||
+                    header.column.id === CONNECTIONS_TABLE_ACCESSOR_KEY.SniffHost
+                  "
+                  class="btn btn-xs btn-circle btn-ghost"
+                  @click.stop="() => handlePinColumn(header.column)"
+                >
+                  <MapPinIcon
+                    v-if="header.column.getIsPinned() !== 'left'"
+                    class="h-4 w-4"
+                  />
+                  <XMarkIcon
+                    v-else
+                    class="h-4 w-4"
+                  />
+                </button>
               </div>
-              <div
-                v-if="isManualTable"
-                @dblclick="() => header.column.resetSize()"
-                @click.stop
-                @mousedown.stop="(e) => header.getResizeHandler()(e)"
-                @touchstart.stop="(e) => header.getResizeHandler()(e)"
-                class="resizer bg-neutral absolute top-0 right-0 h-full w-1 cursor-ew-resize"
-              />
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="rows.length === 0">
-            <td
-              :colspan="tanstackTable.getVisibleLeafColumns().length"
-              class="text-base-content/50 h-90"
-            >
-              <div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-                <CircleStackIcon class="h-10 w-10 opacity-60" />
-                <div class="space-y-1">
-                  <div class="text-base">{{ t('noData') }}</div>
-                </div>
+            </template>
+          </ConnectionTableHeaderContent>
+          <div
+            v-if="isManualTable"
+            @dblclick="() => header.column.resetSize()"
+            @click.stop
+            @mousedown.stop="(e) => header.getResizeHandler()(e)"
+            @touchstart.stop="(e) => header.getResizeHandler()(e)"
+            class="resizer bg-neutral absolute top-0 right-0 h-full w-1 cursor-ew-resize"
+          />
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-if="rows.length === 0">
+        <td
+          :colspan="tanstackTable.getVisibleLeafColumns().length"
+          class="text-base-content/50 h-90"
+        >
+          <div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+            <CircleStackIcon class="h-10 w-10 opacity-60" />
+            <div class="space-y-1">
+              <div class="text-base">{{ t('noData') }}</div>
+            </div>
+          </div>
+        </td>
+      </tr>
+      <tr
+        v-if="paddingTop > 0"
+        :style="{ height: `${paddingTop}px` }"
+      ></tr>
+      <tr
+        v-for="virtualRow in virtualRows"
+        :key="virtualRow.key.toString()"
+        :style="{
+          height: `${virtualRow.size}px`,
+        }"
+        class="hover:bg-(--table-hover)!"
+        :class="[
+          virtualRow.index % 2 === 0 && 'table-row-stripe',
+          !isDragging ? 'cursor-pointer' : 'cursor-grabbing',
+          connectionTabShow === CONNECTION_TAB_TYPE.ALL &&
+          !showClosedOnly &&
+          isClosedConnection(rows[virtualRow.index].original)
+            ? 'opacity-60'
+            : '',
+        ]"
+        @click="handlerClickRow(rows[virtualRow.index])"
+      >
+        <td
+          v-for="cell in rows[virtualRow.index].getVisibleCells()"
+          :key="cell.id"
+          :class="[
+            isManualTable
+              ? 'truncate text-sm'
+              : twMerge(
+                  'text-sm whitespace-nowrap',
+                  [
+                    CONNECTIONS_TABLE_ACCESSOR_KEY.Download,
+                    CONNECTIONS_TABLE_ACCESSOR_KEY.DlSpeed,
+                    CONNECTIONS_TABLE_ACCESSOR_KEY.Upload,
+                    CONNECTIONS_TABLE_ACCESSOR_KEY.UlSpeed,
+                  ].includes(cell.column.id as CONNECTIONS_TABLE_ACCESSOR_KEY) && 'min-w-20',
+                  CONNECTIONS_TABLE_ACCESSOR_KEY.Host ===
+                    (cell.column.id as CONNECTIONS_TABLE_ACCESSOR_KEY) && 'max-w-xs truncate',
+                  [
+                    CONNECTIONS_TABLE_ACCESSOR_KEY.Chains,
+                    CONNECTIONS_TABLE_ACCESSOR_KEY.Rule,
+                  ].includes(cell.column.id as CONNECTIONS_TABLE_ACCESSOR_KEY) &&
+                    'max-w-xl truncate',
+                ),
+            cell.column.getIsPinned &&
+              cell.column.getIsPinned() === 'left' &&
+              `pinned-td sticky left-0 z-20 ${inheritedStyle}`,
+          ]"
+          @contextmenu="handleCellRightClick($event, cell)"
+        >
+          <template v-if="cell.getIsGrouped()">
+            <template v-if="rows[virtualRow.index].getCanExpand()">
+              <div class="flex items-center overflow-hidden">
+                <component
+                  :is="
+                    rows[virtualRow.index].getIsExpanded()
+                      ? MagnifyingGlassMinusIcon
+                      : MagnifyingGlassPlusIcon
+                  "
+                  class="mr-1 inline-block h-4 w-4 shrink-0"
+                />
+                <FlexRender
+                  :render="cell.column.columnDef.cell"
+                  :props="cell.getContext()"
+                  class="shrink-1 overflow-hidden"
+                />
+                <span class="ml-1 shrink-0"> ({{ rows[virtualRow.index].subRows.length }}) </span>
               </div>
-            </td>
-          </tr>
-          <tr
-            v-if="paddingTop > 0"
-            :style="{ height: `${paddingTop}px` }"
-          ></tr>
-          <tr
-            v-for="virtualRow in virtualRows"
-            :key="virtualRow.key.toString()"
-            :style="{
-              height: `${virtualRow.size}px`,
-            }"
-            class="hover:bg-(--table-hover)!"
-            :class="[
-              virtualRow.index % 2 === 0 && 'table-row-stripe',
-              !isDragging ? 'cursor-pointer' : 'cursor-grabbing',
-              connectionTabShow === CONNECTION_TAB_TYPE.ALL &&
-              !showClosedOnly &&
-              isClosedConnection(rows[virtualRow.index].original)
-                ? 'opacity-60'
-                : '',
-            ]"
-            @click="handlerClickRow(rows[virtualRow.index])"
-          >
-            <td
-              v-for="cell in rows[virtualRow.index].getVisibleCells()"
-              :key="cell.id"
-              :class="[
-                isManualTable
-                  ? 'truncate text-sm'
-                  : twMerge(
-                      'text-sm whitespace-nowrap',
-                      [
-                        CONNECTIONS_TABLE_ACCESSOR_KEY.Download,
-                        CONNECTIONS_TABLE_ACCESSOR_KEY.DlSpeed,
-                        CONNECTIONS_TABLE_ACCESSOR_KEY.Upload,
-                        CONNECTIONS_TABLE_ACCESSOR_KEY.UlSpeed,
-                      ].includes(cell.column.id as CONNECTIONS_TABLE_ACCESSOR_KEY) && 'min-w-20',
-                      CONNECTIONS_TABLE_ACCESSOR_KEY.Host ===
-                        (cell.column.id as CONNECTIONS_TABLE_ACCESSOR_KEY) && 'max-w-xs truncate',
-                      [
-                        CONNECTIONS_TABLE_ACCESSOR_KEY.Chains,
-                        CONNECTIONS_TABLE_ACCESSOR_KEY.Rule,
-                      ].includes(cell.column.id as CONNECTIONS_TABLE_ACCESSOR_KEY) &&
-                        'max-w-xl truncate',
-                    ),
-                cell.column.getIsPinned &&
-                  cell.column.getIsPinned() === 'left' &&
-                  `pinned-td sticky left-0 z-20 ${inheritedStyle}`,
-              ]"
-              @contextmenu="handleCellRightClick($event, cell)"
-            >
-              <template v-if="cell.getIsGrouped()">
-                <template v-if="rows[virtualRow.index].getCanExpand()">
-                  <div class="flex items-center overflow-hidden">
-                    <component
-                      :is="
-                        rows[virtualRow.index].getIsExpanded()
-                          ? MagnifyingGlassMinusIcon
-                          : MagnifyingGlassPlusIcon
-                      "
-                      class="mr-1 inline-block h-4 w-4 shrink-0"
-                    />
-                    <FlexRender
-                      :render="cell.column.columnDef.cell"
-                      :props="cell.getContext()"
-                      class="shrink-1 overflow-hidden"
-                    />
-                    <span class="ml-1 shrink-0">
-                      ({{ rows[virtualRow.index].subRows.length }})
-                    </span>
-                  </div>
-                </template>
-              </template>
-              <FlexRender
-                v-else-if="!cell.getIsPlaceholder()"
-                :render="
-                  cell.getIsAggregated()
-                    ? cell.column.columnDef.aggregatedCell
-                    : cell.column.columnDef.cell
-                "
-                :props="cell.getContext()"
-              />
-            </td>
-          </tr>
-          <tr
-            v-if="paddingBottom > 0"
-            :style="{ height: `${paddingBottom}px` }"
-          ></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
+            </template>
+          </template>
+          <FlexRender
+            v-else-if="!cell.getIsPlaceholder()"
+            :render="
+              cell.getIsAggregated()
+                ? cell.column.columnDef.aggregatedCell
+                : cell.column.columnDef.cell
+            "
+            :props="cell.getContext()"
+          />
+        </td>
+      </tr>
+      <tr
+        v-if="paddingBottom > 0"
+        :style="{ height: `${paddingBottom}px` }"
+      ></tr>
+    </tbody>
+  </ConnectionTableFrame>
 </template>
 
 <script setup lang="ts">
@@ -223,12 +201,12 @@ import {
   getConnectionDisplayValue,
 } from '@/assembly/connections'
 import { useConnections } from '@/composables/use-connections'
+import { useConnectionTableLayout } from '@/composables/use-connection-table-layout'
 import {
   CONNECTION_GROUPABLE_KEYS,
   CONNECTION_TAB_TYPE,
   CONNECTIONS_TABLE_ACCESSOR_KEY,
   PROXY_CHAIN_DIRECTION,
-  TABLE_SIZE,
   TABLE_WIDTH_MODE,
 } from '@/constant'
 import {
@@ -254,14 +232,11 @@ import {
   connectionTableColumns,
   proxyChainDirection,
   showFullProxyChain,
-  tableSize,
   tableWidthMode,
 } from '@/store/settings'
 import type { Connection } from '@/types'
 import {
-  ArrowDownCircleIcon,
   ArrowRightCircleIcon,
-  ArrowUpCircleIcon,
   CircleStackIcon,
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
@@ -292,6 +267,8 @@ import { computed, h, ref, type VNode } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HighlightText from '../common/HighlightText.vue'
 import ProxyName from '../proxies/ProxyName.vue'
+import ConnectionTableFrame from './ConnectionTableFrame.vue'
+import ConnectionTableHeaderContent from './ConnectionTableHeaderContent.vue'
 const { handlerInfo } = useConnections()
 const columnWidthMap = useStorage('config/table-column-width', {
   [CONNECTIONS_TABLE_ACCESSOR_KEY.Close]: 50,
@@ -688,12 +665,14 @@ const rows = computed(() => {
   return tanstackTable.getRowModel().rows
 })
 
-const parentRef = ref<HTMLElement | null>(null)
+const frameRef = ref<InstanceType<typeof ConnectionTableFrame> | null>(null)
+const parentRef = computed(() => frameRef.value?.scrollElement ?? null)
+const { rowHeight } = useConnectionTableLayout()
 const rowVirtualizerOptions = computed(() => {
   return {
     count: rows.value.length,
     getScrollElement: () => parentRef.value,
-    estimateSize: () => (tableSize.value === TABLE_SIZE.LARGE ? 40 : 36),
+    estimateSize: () => rowHeight.value,
     overscan: 24,
   }
 })
@@ -709,14 +688,6 @@ const paddingBottom = computed(() => {
   }
 
   return rowVirtualizer.value.getTotalSize() - last.end
-})
-
-const classMap = {
-  [TABLE_SIZE.SMALL]: 'table-xs',
-  [TABLE_SIZE.LARGE]: 'table-sm',
-}
-const sizeOfTable = computed(() => {
-  return classMap[tableSize.value]
 })
 
 const inheritedStyle = computed(() => {

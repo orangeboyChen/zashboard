@@ -215,3 +215,15 @@ export const getReverseDNSHostname = (ip: string | undefined): string | undefine
   if (!ip) return undefined
   return lookup(ip)
 }
+
+// Read only a fresh, backend-scoped cache entry. Unlike lookup(), never issue a PTR query.
+export const getCachedReverseDNSHostname = (ip: string): string | undefined => {
+  if (!resolveClientHostname.value || !can('dnsQuery') || !isResolvableIP(ip)) return undefined
+  const backendUuid = activeBackend.value?.uuid
+  if (!backendUuid) return undefined
+  const key = `${backendUuid}\u0000${ip}`
+  const cached = memoryCache.get(key)
+  if (!cached || isExpired(cached, Date.now())) return undefined
+  // Track promotions while retaining the cache itself as source of truth.
+  return hostnameState[key] || cached.name || undefined
+}

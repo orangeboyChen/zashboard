@@ -11,16 +11,121 @@
         "dst": "198.51.100.2:12011",
         "packets": "1602",
         "bytes": "709257",
-        "bytesPerSecond": null
+        "bytesPerSecond": 25
       },
       "reply": {
-        "src": "203.0.113.3:12011",
+        "src": "10.0.0.3:12011",
         "dst": "192.0.2.1:30725",
         "packets": "2125",
         "bytes": "514336",
+        "bytesPerSecond": 0
+      }
+    },
+    {
+      "protocol": "udp",
+      "zone": 0,
+      "state": "",
+      "dnat": false,
+      "snat": false,
+      "original": {
+        "src": "10.0.0.1:50100",
+        "dst": "192.168.0.2:443",
+        "packets": "5",
+        "bytes": "400",
+        "bytesPerSecond": 25
+      },
+      "reply": {
+        "src": "192.168.0.2:443",
+        "dst": "10.0.0.1:50100",
+        "packets": "4",
+        "bytes": "320",
+        "bytesPerSecond": 0
+      }
+    },
+    {
+      "protocol": "tcp",
+      "zone": 1,
+      "state": "TIME_WAIT",
+      "dnat": false,
+      "snat": true,
+      "original": {
+        "src": "10.0.0.7:50101",
+        "dst": "198.51.100.6:443",
+        "packets": "10",
+        "bytes": "800",
+        "bytesPerSecond": 0
+      },
+      "reply": {
+        "src": "198.51.100.6:443",
+        "dst": "203.0.113.8:50101",
+        "packets": "8",
+        "bytes": "640",
         "bytesPerSecond": null
+      }
+    },
+    {
+      "protocol": "udp",
+      "zone": 0,
+      "state": "",
+      "dnat": false,
+      "snat": false,
+      "original": {
+        "src": "[fd00::1]:50102",
+        "dst": "[fe80::2]:443",
+        "packets": "7",
+        "bytes": "500",
+        "bytesPerSecond": 7
+      },
+      "reply": {
+        "src": "[fe80::2]:443",
+        "dst": "[::ffff:10.0.0.1]:50102",
+        "packets": "4",
+        "bytes": "320",
+        "bytesPerSecond": 0
+      }
+    },
+    {
+      "protocol": "udp",
+      "zone": 0,
+      "state": "",
+      "dnat": false,
+      "snat": false,
+      "original": {
+        "src": "[fd00::3]:50103",
+        "dst": "[2001:db8::4]:443",
+        "packets": "9",
+        "bytes": "600",
+        "bytesPerSecond": 9
+      },
+      "reply": {
+        "src": "[2001:db8::4]:443",
+        "dst": "[fd00::3]:50103",
+        "packets": "8",
+        "bytes": "640",
+        "bytesPerSecond": 1
+      }
+    },
+    {
+      "protocol": "udp",
+      "zone": 0,
+      "state": "",
+      "dnat": false,
+      "snat": false,
+      "original": {
+        "src": "192.0.2.9:50104",
+        "dst": "203.0.113.10:443",
+        "packets": "2",
+        "bytes": "200",
+        "bytesPerSecond": 0
+      },
+      "reply": {
+        "src": "203.0.113.10:443",
+        "dst": "192.0.2.9:50104",
+        "packets": "1",
+        "bytes": "100",
+        "bytesPerSecond": 0
       }
     }
   ],
-  "truncated": false
+  "truncated": true
 }
