@@ -3,63 +3,228 @@ import { waitFor } from './lib/cdp.mjs'
 import { startHarness } from './lib/harness.mjs'
 
 const harness = await startHarness({ groups: 2, nodes: 2 })
+const countFlows = (page) => page.evaluate("document.querySelectorAll('[data-kernel-flow]').length")
+const expectCount = async (page, count) =>
+  assert.notEqual(null, await waitFor(async () => (await countFlows(page)) === count))
+
+const untilValue = async (probe) => {
+  let result
+  const elapsed = await waitFor(async () => (result = await probe()))
+  return elapsed === null ? null : result
+}
+
+const clickVisible = async (page, selector) => {
+  const point = await untilValue(() =>
+    page.evaluate(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)})
+      if (!el) return false
+      const r = el.getBoundingClientRect()
+      const x = r.x + r.width / 2, y = r.y + r.height / 2
+      return el.contains(document.elementFromPoint(x, y)) && JSON.stringify({x,y})
+    })()`),
+  )
+  assert.ok(point, selector)
+  const { x, y } = JSON.parse(point)
+  await page.click(x, y)
+}
+
+const selectOption = async (page, filter, optionLabel) => {
+  const selector = `[data-kernel-filter="${filter}"]`
+  await clickVisible(page, selector)
+  const option = await untilValue(() =>
+    page.evaluate(`(() => {
+      const trigger = document.querySelector(${JSON.stringify(selector)})
+      const menu = document.getElementById(trigger.getAttribute('aria-controls'))
+      const option = [...(menu?.querySelectorAll('[role="option"]') || [])]
+        .find(el => el.innerText.trim() === ${JSON.stringify(optionLabel)})
+      if (!option) return false
+      const r = option.getBoundingClientRect()
+      return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2})
+    })()`),
+  )
+  assert.ok(option, optionLabel)
+  const { x, y } = JSON.parse(option)
+  await page.click(x, y)
+}
+
+const search = async (page, value) => {
+  await page.evaluate(`(() => {
+    const input = document.querySelector('[data-kernel-search] input')
+    input.value = ${JSON.stringify(value)}
+    input.dispatchEvent(new Event('input', {bubbles:true}))
+  })()`)
+}
+
 try {
-  for (const width of [375, 1280]) {
-    for (const secret of [undefined, '', 'fixture']) {
-      harness.mock.kernelSecret = secret
-      const page = await harness.openProxiesPage({
-        viewport: { width },
-        settings: { 'config/split-overview-page': 'true' },
-      })
-      await page.evaluate("location.hash = '#/connections'")
-      assert.notEqual(
-        null,
-        await waitFor(() => page.evaluate("location.hash.includes('connections')")),
-      )
-      const button =
-        "[...document.querySelectorAll('button')].find(b=>b.hasAttribute('data-kernel-tab'))"
-      if (secret !== undefined) {
-        assert.notEqual(null, await waitFor(() => page.evaluate('!!' + button)))
-        const clickTab = async (index) => {
-          let point
-          await waitFor(
-            async () =>
-              (point = await page.evaluate(`(() => {
-            const b=document.querySelector('[data-kernel-tab]').parentElement.children[${index}]
-            if(!b)return false
-            const r=b.getBoundingClientRect()
-            const x=r.x+r.width/2,y=r.y+r.height/2
-            return b.contains(document.elementFromPoint(x,y)) && JSON.stringify({x,y})
-          })()`)),
+  for (const { width, tableSize, mode, theme, secret } of [
+    { width: 375, secret: undefined },
+    { width: 375, secret: '' },
+    { width: 375, secret: 'fixture', theme: 'dark' },
+    { width: 375, secret: 'fixture', mode: 'table', tableSize: 'small' },
+    { width: 1280, secret: undefined },
+    { width: 1280, secret: '' },
+    { width: 1280, secret: 'fixture', theme: 'dark', tableSize: 'small' },
+  ]) {
+    harness.mock.kernelSecret = secret
+    const page = await harness.openProxiesPage({
+      viewport: { width },
+      settings: {
+        'config/split-overview-page': 'true',
+        'config/connection-display-style': mode || 'auto',
+        'config/connection-table-size': tableSize || 'large',
+        'config/auto-theme': 'false',
+        'config/default-theme': theme || 'light',
+        'config/language': 'en-US',
+      },
+    })
+    await page.evaluate("location.hash = '#/connections'")
+    assert.notEqual(
+      null,
+      await waitFor(() => page.evaluate("location.hash.includes('connections')")),
+    )
+    const button = "document.querySelector('[data-kernel-tab]')"
+    if (secret !== undefined) {
+      assert.notEqual(null, await waitFor(() => page.evaluate('!!' + button)))
+      const tableMode = width === 1280 || mode === 'table'
+      const proxyMetrics = tableMode
+        ? await untilValue(() =>
+            page.evaluate(`(() => {
+              const row = document.querySelector('.table-row-stripe')
+              const cell = row?.querySelector('td')
+              return cell && JSON.stringify({
+                color: getComputedStyle(row).backgroundColor,
+                font: getComputedStyle(cell).fontSize,
+                height: row.getBoundingClientRect().height,
+                headFont: getComputedStyle(row.closest('table').querySelector('th')).fontSize
+              })
+            })()`),
           )
-          assert.ok(point)
-          const { x, y } = JSON.parse(point)
-          await page.click(x, y)
-        }
-        await page.evaluate('document.fonts.ready.then(()=>true)')
-        await new Promise((resolve) => setTimeout(resolve, 500))
-        await clickTab(1)
-        const selector = width < 768 ? 'article' : 'table'
+        : null
+      if (tableMode) assert.ok(proxyMetrics)
+      await page.evaluate('document.fonts.ready.then(()=>true)')
+      await clickVisible(page, '[data-kernel-tab]')
+      await expectCount(page, 5)
+      assert.equal(
+        await page.evaluate("document.body.innerText.includes('Partial snapshot')"),
+        false,
+      )
+      assert.equal(
+        await page.evaluate(`(() => {
+          const flow = document.querySelector('[data-kernel-flow]')
+          return !!flow && !flow.innerText.includes('ESTABLISHED') &&
+            flow.innerText.includes('1602') && flow.innerText.includes('203.0.113.3') &&
+            flow.innerText.includes('25 B/s') && flow.innerText.includes('0 B/s')
+        })()`),
+        true,
+      )
+      if (tableMode) {
+        const metrics = await page.evaluateJson(`(() => {
+          const table = document.querySelector('[data-kernel-table]')
+          const groups = [...table.querySelectorAll('[data-kernel-flow]')]
+          return JSON.stringify({
+            stripes: groups.map(group => [...group.rows].map(row => getComputedStyle(row).backgroundColor)),
+            font: getComputedStyle(groups[0].rows[0].cells[0]).fontSize,
+            height: groups[0].rows[0].getBoundingClientRect().height,
+            headFont: getComputedStyle(table.querySelector('th')).fontSize,
+            scrollContainer: getComputedStyle(table.closest('[data-kernel-table-container]')).overflowX
+          })
+        })()`)
+        const proxy = JSON.parse(proxyMetrics)
+        assert.equal(metrics.font, proxy.font)
+        assert.equal(metrics.headFont, proxy.headFont)
+        assert.equal(metrics.height, proxy.height)
+        assert.equal(metrics.stripes[0][0], proxy.color)
+        assert.deepEqual(metrics.stripes[0], [proxy.color, proxy.color])
+        assert.deepEqual(metrics.stripes[2], metrics.stripes[0])
+        assert.equal(metrics.stripes[1][0], metrics.stripes[1][1])
+        assert.notEqual(metrics.stripes[0][0], metrics.stripes[1][0])
+        assert.equal(metrics.scrollContainer, 'auto')
+      }
+      if (width === 375) {
+        assert.equal(await page.evaluate("document.querySelectorAll('.tab-bar-item').length"), 6)
         assert.notEqual(
           null,
           await waitFor(() =>
             page.evaluate(
-              `[...document.querySelectorAll('${selector}')].some(el=>el.offsetWidth && !el.innerText.includes('ESTABLISHED') && el.innerText.includes('1602') && el.innerText.includes('203.0.113.3') && el.scrollWidth<=el.clientWidth)`,
+              `[...document.querySelectorAll('[data-kernel-filter], [data-kernel-search], [data-kernel-reset]')].every(el=>{const r=el.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && r.width>0})`,
             ),
           ),
         )
-        if (width === 375)
-          assert.equal(await page.evaluate("document.querySelectorAll('.tab-bar-item').length"), 6)
-        await clickTab(0)
-        assert.notEqual(
-          null,
-          await waitFor(() => page.evaluate("!document.body.innerText.includes('203.0.113.3')")),
-        )
-      } else {
-        assert.equal(await page.evaluate('!!' + button), false)
       }
-      await page.close()
+      await selectOption(page, 'protocol', 'TCP')
+      await expectCount(page, 2)
+      await selectOption(page, 'nat', 'SNAT')
+      await expectCount(page, 1)
+      await selectOption(page, 'state', 'TIME_WAIT')
+      await expectCount(page, 1)
+      // Regex matches the response address and protocol, keeping both directions.
+      await search(page, '^203\\.0\\.113\\.8 tcp')
+      await expectCount(page, 1)
+      assert.equal(
+        await page.evaluate(
+          "document.querySelector('[data-kernel-flow]').innerText.includes('10.0.0.7')",
+        ),
+        true,
+      )
+      assert.equal(await page.evaluate("!!document.querySelector('[data-kernel-flow] mark')"), true)
+      await search(page, 'unmatched-address')
+      await expectCount(page, 0)
+      await clickVisible(page, '[data-kernel-reset]')
+      await expectCount(page, 5)
+      await selectOption(page, 'nat', 'No NAT')
+      await expectCount(page, 3)
+      await selectOption(page, 'state', 'No state')
+      await expectCount(page, 3)
+      await search(page, '[')
+      await expectCount(page, 3) // Invalid regex matches the proxy page's behavior.
+      await clickVisible(page, '[data-kernel-reset]')
+      await expectCount(page, 5)
+      await selectOption(page, 'network', 'Internal')
+      await expectCount(page, 2)
+      assert.equal(
+        await page.evaluate(
+          "document.querySelectorAll('[data-kernel-flow]')[1].innerText.includes('fd00::1')",
+        ),
+        true,
+      )
+      await selectOption(page, 'network', 'External')
+      await expectCount(page, 3)
+      assert.equal(
+        await page.evaluate(
+          "[...document.querySelectorAll('[data-kernel-flow]')].some(el=>el.innerText.includes('10.0.0.7'))",
+        ),
+        true,
+      )
+      assert.equal(
+        await page.evaluate(
+          "[...document.querySelectorAll('[data-kernel-flow]')].some(el=>el.innerText.includes('2001:db8::4'))",
+        ),
+        true,
+      )
+      if (process.env.KERNEL_SCREENSHOTS) {
+        await page.screenshot(
+          `${process.env.KERNEL_SCREENSHOTS}/filtered-${width}-${mode || 'auto'}-${theme || 'light'}.png`,
+        )
+      }
+      await clickVisible(page, '[data-kernel-reset]')
+      await expectCount(page, 5)
+      if (process.env.KERNEL_SCREENSHOTS) {
+        await page.screenshot(
+          `${process.env.KERNEL_SCREENSHOTS}/kernel-${width}-${mode || 'auto'}-${theme || 'light'}.png`,
+        )
+      }
+      await clickVisible(page, '.join:has([data-kernel-tab]) > button:first-child')
+      assert.notEqual(
+        null,
+        await waitFor(() => page.evaluate("!document.querySelector('[data-kernel-flow]')")),
+      )
+    } else {
+      assert.equal(await page.evaluate('!!' + button), false)
     }
+    console.log(
+      `✓ ${width}px ${mode || 'auto'} ${theme || 'light'} ${secret === undefined ? 'unsupported' : 'kernel'}`,
+    )
+    await page.close()
   }
 } finally {
   await harness.close()

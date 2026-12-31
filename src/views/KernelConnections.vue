@@ -27,147 +27,285 @@
     />
     <div
       v-else
-      class="min-h-0 flex-1 overflow-auto p-3 text-sm tabular-nums"
-      :style="{ paddingBottom: (isConnectionCard ? paddingBottom : 0) + 12 + 'px' }"
+      class="flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      <div
-        v-if="message || !rows.length"
-        role="status"
-        class="base-container p-4 text-center"
-      >
-        {{ message || t('noData') }}
+      <div class="bg-base-100 overlay-glass md:bg-base-100/50 shrink-0 shadow-xs backdrop-blur-xl">
+        <div class="flex flex-wrap items-center gap-2 p-2">
+          <div
+            class="grid min-w-0 flex-1 grid-cols-2 gap-2 max-md:w-full max-md:basis-full md:flex md:flex-none"
+          >
+            <SelectInput
+              v-model="protocolFilter"
+              class="select-sm min-w-0 flex-1 md:w-36"
+              :aria-label="t('flowProtocol')"
+              :options="protocolOptions"
+              data-kernel-filter="protocol"
+            />
+            <SelectInput
+              v-model="natFilter"
+              class="select-sm min-w-0 flex-1 md:w-32"
+              aria-label="NAT"
+              :options="natOptions"
+              data-kernel-filter="nat"
+            />
+            <SelectInput
+              v-model="stateFilter"
+              class="select-sm min-w-0 flex-1 md:w-40"
+              :aria-label="t('flowState')"
+              :options="stateOptions"
+              data-kernel-filter="state"
+            />
+            <SelectInput
+              v-model="networkFilter"
+              class="select-sm min-w-0 flex-1 md:w-36"
+              :aria-label="t('flowNetwork')"
+              :options="networkOptions"
+              data-kernel-filter="network"
+            />
+          </div>
+          <div class="relative min-w-0 flex-1 md:max-w-80">
+            <FunnelIcon
+              class="pointer-events-none absolute top-1/2 left-2 z-20 size-3.5 -translate-y-1/2 opacity-50"
+            />
+            <TextInput
+              v-model="search"
+              class="w-full pl-7"
+              :placeholder="t('search') + ' | Regex'"
+              clearable
+              data-kernel-search
+            />
+          </div>
+          <button
+            class="btn btn-circle btn-sm"
+            :aria-label="t('reset')"
+            :title="t('reset')"
+            :disabled="!hasFilters"
+            data-kernel-reset
+            @click="resetFilters"
+          >
+            <XMarkIcon class="size-4" />
+          </button>
+        </div>
       </div>
-      <template v-else>
-        <p v-if="truncated">{{ t('partialFlows') }}</p>
+      <div
+        class="flex min-h-0 min-w-0 flex-1 flex-col p-3"
+        :class="{ 'overflow-y-auto text-sm': isConnectionCard }"
+        :style="{ paddingBottom: (isConnectionCard ? paddingBottom : 0) + 12 + 'px' }"
+      >
         <div
-          v-if="!isConnectionCard"
-          class="base-container table-glass overflow-auto"
+          v-if="message || !rows.length"
+          role="status"
+          class="base-container p-4 text-center text-sm"
         >
-          <table class="table-sm table">
-            <thead class="bg-base-100 sticky top-0">
-              <tr>
-                <th>{{ t('flowProtocol') }}</th>
-                <th>NAT</th>
-                <th>{{ t('flowDirection') }}</th>
-                <th>{{ t('flowSource') }}</th>
-                <th>{{ t('flowDestination') }}</th>
-                <th
-                  v-for="label in labels"
-                  :key="label"
-                  class="text-right"
-                >
-                  {{ t(label) }}
-                </th>
-              </tr>
-            </thead>
-            <tbody
-              v-for="(row, index) in rows"
-              :key="index"
-              class="border-base-300 border-b"
+          {{ message || t('noData') }}
+        </div>
+        <div
+          v-else-if="!isConnectionCard"
+          class="base-container isolate min-h-0 flex-1 overflow-auto backdrop-blur-none!"
+          data-kernel-table-container
+        >
+          <div class="table-glass min-w-min pb-6">
+            <table
+              :class="['table', tableSize === TABLE_SIZE.LARGE ? 'table-sm' : 'table-xs']"
+              data-kernel-table
             >
-              <tr
-                v-for="name in directions"
-                :key="name"
+              <thead
+                class="bg-base-100 border-base-300/60 sticky top-0 z-30 border-b backdrop-blur-none!"
               >
-                <template v-if="name === 'original'">
-                  <td
-                    rowspan="2"
-                    class="font-medium uppercase"
+                <tr>
+                  <th scope="col">{{ t('flowProtocol') }}</th>
+                  <th scope="col">NAT</th>
+                  <th scope="col">{{ t('flowDirection') }}</th>
+                  <th scope="col">{{ t('flowSource') }}</th>
+                  <th scope="col">{{ t('flowDestination') }}</th>
+                  <th
+                    v-for="label in labels"
+                    :key="label"
+                    scope="col"
                   >
-                    {{ row.protocol }}
+                    {{ t(label) }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody v-if="!filteredRows.length">
+                <tr>
+                  <td
+                    colspan="8"
+                    class="text-base-content/50 h-90"
+                  >
                     <div
-                      v-if="row.zone"
-                      class="text-base-content/50 text-xs normal-case"
+                      role="status"
+                      class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center"
                     >
-                      {{ t('flowZone') }} {{ row.zone }}
+                      <CircleStackIcon class="size-10 opacity-60" />
+                      <div class="text-base">{{ t('noData') }}</div>
                     </div>
-                    <span
-                      v-if="showState(row)"
-                      class="block text-xs normal-case"
-                      >{{ row.state || '—' }}</span
-                    >
                   </td>
-                  <td rowspan="2">{{ nat(row) }}</td>
-                </template>
-                <td class="text-base-content/60">{{ t(name) }}</td>
-                <td>{{ row[name].src }}</td>
-                <td>{{ row[name].dst }}</td>
-                <td
+                </tr>
+              </tbody>
+              <tbody
+                v-for="(row, index) in filteredRows"
+                :key="index"
+                class="group"
+                data-kernel-flow
+              >
+                <tr
+                  v-for="name in directions"
+                  :key="name"
+                  :class="index % 2 === 0 && 'table-row-stripe'"
+                  :style="{ height: (tableSize === TABLE_SIZE.LARGE ? 40 : 36) + 'px' }"
+                  class="group-hover:bg-(--table-hover)!"
+                >
+                  <template v-if="name === 'original'">
+                    <td
+                      rowspan="2"
+                      class="text-sm whitespace-nowrap"
+                    >
+                      <HighlightText
+                        :text="row.protocol.toUpperCase()"
+                        :filter="search"
+                      />
+                      <div
+                        v-if="row.zone"
+                        class="text-base-content/50 text-xs"
+                      >
+                        {{ t('flowZone') }} {{ row.zone }}
+                      </div>
+                      <div
+                        v-if="showState(row)"
+                        class="text-xs"
+                      >
+                        <HighlightText
+                          :text="row.state"
+                          :filter="search"
+                        />
+                      </div>
+                    </td>
+                    <td
+                      rowspan="2"
+                      class="text-sm whitespace-nowrap"
+                    >
+                      <HighlightText
+                        :text="nat(row)"
+                        :filter="search"
+                      />
+                    </td>
+                  </template>
+                  <td class="text-base-content/60 text-sm whitespace-nowrap">{{ t(name) }}</td>
+                  <td class="text-sm whitespace-nowrap">
+                    <HighlightText
+                      :text="row[name].src"
+                      :filter="search"
+                    />
+                  </td>
+                  <td class="text-sm whitespace-nowrap">
+                    <HighlightText
+                      :text="row[name].dst"
+                      :filter="search"
+                    />
+                  </td>
+                  <td
+                    v-for="(value, i) in counters(row[name])"
+                    :key="i"
+                    class="min-w-20 text-sm whitespace-nowrap"
+                  >
+                    {{ value }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div
+          v-else-if="!filteredRows.length"
+          role="status"
+          class="base-container p-4 text-center"
+        >
+          {{ t('noData') }}
+        </div>
+        <template v-else>
+          <article
+            v-for="(row, index) in filteredRows"
+            :key="index"
+            class="base-container mb-2 shrink-0 p-3"
+            data-kernel-flow
+          >
+            <div class="flex items-center gap-2">
+              <strong
+                ><HighlightText
+                  :text="row.protocol.toUpperCase()"
+                  :filter="search"
+              /></strong>
+              <span
+                v-if="showState(row)"
+                class="badge badge-sm badge-soft"
+                ><HighlightText
+                  :text="row.state"
+                  :filter="search"
+              /></span>
+              <span
+                v-if="nat(row)"
+                class="badge badge-sm badge-soft badge-primary"
+                ><HighlightText
+                  :text="nat(row)"
+                  :filter="search"
+              /></span>
+              <span
+                v-if="row.zone"
+                class="text-base-content/55 ml-auto text-xs"
+                >{{ t('flowZone') }} {{ row.zone }}</span
+              >
+            </div>
+            <div
+              v-for="name in directions"
+              :key="name"
+              class="mt-3"
+            >
+              <div class="text-primary text-xs font-medium">{{ t(name) }}</div>
+              <div class="flex items-center justify-between gap-1 py-1 wrap-anywhere">
+                <span
+                  ><HighlightText
+                    :text="row[name].src"
+                    :filter="search"
+                /></span>
+                <ArrowRightIcon class="size-4 shrink-0 opacity-50" />
+                <span class="text-right"
+                  ><HighlightText
+                    :text="row[name].dst"
+                    :filter="search"
+                /></span>
+              </div>
+              <div class="grid grid-cols-3 gap-1">
+                <div
                   v-for="(value, i) in counters(row[name])"
                   :key="i"
-                  class="text-right whitespace-nowrap"
+                  class="flex flex-col last:text-right even:text-center"
                 >
-                  {{ value }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <article
-          v-else
-          v-for="(row, index) in rows"
-          :key="index"
-          class="base-container mb-2 p-3"
-        >
-          <div class="flex items-center gap-2">
-            <strong class="uppercase">{{ row.protocol }}</strong>
-            <span
-              v-if="showState(row)"
-              class="badge badge-sm badge-soft"
-              >{{ row.state }}</span
-            >
-            <span
-              v-if="nat(row)"
-              class="badge badge-sm badge-soft badge-primary"
-              >{{ nat(row) }}</span
-            >
-            <span
-              v-if="row.zone"
-              class="text-base-content/55 ml-auto text-xs"
-              >{{ t('flowZone') }} {{ row.zone }}</span
-            >
-          </div>
-          <div
-            v-for="name in directions"
-            :key="name"
-            class="mt-3"
-          >
-            <div class="text-primary text-xs font-medium">{{ t(name) }}</div>
-            <div class="flex items-center justify-between gap-1 py-1 wrap-anywhere">
-              <span>{{ row[name].src }}</span
-              ><ArrowRightIcon class="size-4 shrink-0 opacity-50" /><span class="text-right">{{
-                row[name].dst
-              }}</span>
-            </div>
-            <div class="grid grid-cols-3 gap-1">
-              <div
-                v-for="(value, i) in counters(row[name])"
-                :key="i"
-                class="flex flex-col last:text-right even:text-center"
-              >
-                <span class="text-base-content/55 text-xs">{{ t(labels[i]) }}</span
-                >{{ value }}
+                  <span class="text-base-content/55 text-xs">{{ t(labels[i]) }}</span
+                  >{{ value }}
+                </div>
               </div>
             </div>
-          </div>
-        </article>
-      </template>
+          </article>
+        </template>
+      </div>
     </div>
   </div>
 </template>
 <script setup lang="ts">
 import { usePaddingForViews } from '@/composables/use-padding-for-views'
-import { isConnectionCard } from '@/store/settings'
-import { ArrowRightIcon } from '@heroicons/vue/24/outline'
+import { isConnectionCard, tableSize } from '@/store/settings'
+import { TABLE_SIZE } from '@/constant'
+import TextInput from '@/components/common/TextInput.vue'
+import SelectInput from '@/components/common/SelectInput.vue'
+import HighlightText from '@/components/common/HighlightText.vue'
+import { toSearchRegex } from '@/helper/search'
+import * as ipaddr from 'ipaddr.js'
+import { ArrowRightIcon, CircleStackIcon, FunnelIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { useI18n } from 'vue-i18n'
-import {
-  prettyBytesHelper,
-  prettySpeedHelper,
-  getBackendProbeUrl,
-  getSingboxSecret,
-} from '@/helper/utils'
+import { prettyBytesHelper, getBackendProbeUrl, getSingboxSecret } from '@/helper/utils'
 import { activeBackend } from '@/store/setup'
-import { ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 const { paddingTop, paddingBottom } = usePaddingForViews({ offsetTop: 0, offsetBottom: 0 })
 const { t } = useI18n()
@@ -194,18 +332,141 @@ const showState = (row: Flow) => row.state && row.state !== 'ESTABLISHED'
 const counters = (leg: Leg) => [
   leg.bytes === null ? '—' : prettyBytesHelper(Number(leg.bytes)),
   leg.packets ?? '—',
-  leg.bytesPerSecond === null ? '—' : prettySpeedHelper(leg.bytesPerSecond) + '/s',
+  leg.bytesPerSecond === null ? '—' : prettyBytesHelper(leg.bytesPerSecond) + '/s',
 ]
 const rows = shallowRef<Flow[]>([])
+const search = ref('')
+const protocolFilter = ref<string | null>(null)
+const natFilter = ref<string | null>(null)
+const stateFilter = ref<string | null>(null)
+const networkFilter = ref<string | null>(null)
+const hasFilters = computed(() =>
+  Boolean(
+    search.value ||
+    protocolFilter.value !== null ||
+    natFilter.value !== null ||
+    stateFilter.value !== null ||
+    networkFilter.value !== null,
+  ),
+)
+const resetFilters = () => {
+  search.value = ''
+  protocolFilter.value = null
+  natFilter.value = null
+  stateFilter.value = null
+  networkFilter.value = null
+}
+
+const observedOptions = (
+  values: string[],
+  selected: string | null,
+  label: (value: string) => string,
+) => {
+  const unique = new Set(values)
+  // Keep an active filter selectable if the next snapshot no longer contains it.
+  if (selected !== null) unique.add(selected)
+  return [...unique].sort().map((value) => ({ value, label: label(value) }))
+}
+const protocolOptions = computed(() => [
+  { value: null, label: t('flowProtocol') + ': ' + t('all') },
+  ...observedOptions(
+    rows.value.map((row) => row.protocol),
+    protocolFilter.value,
+    (value) => value.toUpperCase(),
+  ),
+])
+const natOptions = computed(() => [
+  { value: null, label: 'NAT: ' + t('all') },
+  { value: 'dnat', label: 'DNAT' },
+  { value: 'snat', label: 'SNAT' },
+  { value: 'none', label: t('flowNoNat') },
+])
+const stateOptions = computed(() => [
+  { value: null, label: t('flowState') + ': ' + t('all') },
+  ...observedOptions(
+    rows.value.map((row) => row.state),
+    stateFilter.value,
+    (value) => value || t('flowNoState'),
+  ),
+])
+const networkOptions = computed(() => [
+  { value: null, label: t('flowNetwork') + ': ' + t('all') },
+  { value: 'internal', label: t('flowInternal') },
+  { value: 'external', label: t('flowExternal') },
+])
+
+const isInternalEndpoint = (endpoint: string): boolean | null => {
+  // conntrack supplies netip.AddrPort strings: IPv6 addresses are bracketed.
+  const host = endpoint.startsWith('[')
+    ? endpoint.slice(1, endpoint.indexOf(']'))
+    : endpoint.slice(0, endpoint.lastIndexOf(':'))
+  try {
+    // process() normalizes IPv4-mapped IPv6 addresses.
+    const address = ipaddr.process(host.split('%')[0])
+    const range = address.range()
+    if (
+      ['private', 'uniqueLocal', 'loopback', 'linkLocal', 'carrierGradeNat', 'broadcast'].includes(
+        range,
+      )
+    ) {
+      return true
+    }
+    // Link-local multicast stays inside the local network.
+    if (address.kind() === 'ipv4') {
+      return address.match(ipaddr.IPv4.parse('224.0.0.0'), 24)
+    }
+    return range === 'multicast' && (address.toByteArray()[1] & 15) <= 2
+  } catch {
+    return null
+  }
+}
+
+const matchesNetwork = (row: Flow, network: string) => {
+  // NAT may change addresses between directions. An internal flow must have
+  // only internal endpoints; any external endpoint makes it an external flow.
+  const endpoints = directions
+    .flatMap((name) => [row[name].src, row[name].dst])
+    .map(isInternalEndpoint)
+  return network === 'internal'
+    ? endpoints.every((value) => value === true)
+    : endpoints.some((value) => value === false)
+}
+
+const filteredRows = computed(() => {
+  const matcher = toSearchRegex(search.value)
+  return rows.value.filter((row) => {
+    if (protocolFilter.value !== null && row.protocol !== protocolFilter.value) return false
+    if (stateFilter.value !== null && row.state !== stateFilter.value) return false
+    if (natFilter.value === 'dnat' && !row.dnat) return false
+    if (natFilter.value === 'snat' && !row.snat) return false
+    if (natFilter.value === 'none' && (row.dnat || row.snat)) return false
+    if (networkFilter.value !== null && !matchesNetwork(row, networkFilter.value)) return false
+    return (
+      !matcher ||
+      matcher.testAny([
+        row.protocol.toUpperCase(),
+        row.state || t('flowNoState'),
+        nat(row) || t('flowNoNat'),
+        ...(row.zone ? [t('flowZone') + ' ' + row.zone] : []),
+        ...directions.flatMap((name) => [
+          row[name].src,
+          row[name].dst,
+          t(name),
+          ...counters(row[name]),
+        ]),
+      ])
+    )
+  })
+})
 const message = ref('')
 const supported = ref(false)
 const kernel = ref(false)
-const truncated = ref(false)
 watch(
   activeBackend,
   (backend, _, cleanup) => {
     kernel.value = false
     supported.value = false
+    resetFilters()
     if (!backend || backend.type === 'dae') return
     const secret = backend.type === 'singbox' ? getSingboxSecret(backend) : backend.password
     const base = getBackendProbeUrl(backend)
@@ -254,7 +515,6 @@ watch(
           if (request.signal.aborted) return
           if (!Array.isArray(data.rows)) throw new Error()
           rows.value = data.rows.slice(0, 512)
-          truncated.value = data.truncated
           message.value = ''
         } catch (error) {
           if (request.signal.aborted) return
