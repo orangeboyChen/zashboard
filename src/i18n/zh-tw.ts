@@ -19,6 +19,8 @@ const zhTW: LANG_MESSAGE = {
   flowNetwork: '網路',
   flowInternal: '內網',
   flowExternal: '外網',
+  flowInbound: '進站',
+  flowOutbound: '出站',
   flowNoNat: '無 NAT',
   flowNoState: '無狀態',
   flowConnection: '連線',

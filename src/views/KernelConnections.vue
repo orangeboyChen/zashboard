@@ -159,10 +159,18 @@
                       rowspan="2"
                       class="text-sm whitespace-nowrap"
                     >
-                      <HighlightText
-                        :text="row.protocol.toUpperCase()"
-                        :filter="search"
-                      />
+                      <div class="flex items-center gap-1.5">
+                        <HighlightText
+                          :text="row.protocol.toUpperCase()"
+                          :filter="search"
+                        />
+                        <span
+                          v-if="networkLabel(row)"
+                          class="badge badge-sm badge-soft"
+                          data-flow-network
+                          >{{ networkLabel(row) }}</span
+                        >
+                      </div>
                       <div
                         v-if="row.zone"
                         class="text-base-content/50 text-xs"
@@ -228,12 +236,18 @@
             class="base-container mb-2 shrink-0 p-3"
             data-kernel-flow
           >
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <strong
                 ><HighlightText
                   :text="row.protocol.toUpperCase()"
                   :filter="search"
               /></strong>
+              <span
+                v-if="networkLabel(row)"
+                class="badge badge-sm badge-soft"
+                data-flow-network
+                >{{ networkLabel(row) }}</span
+              >
               <span
                 v-if="showState(row)"
                 class="badge badge-sm badge-soft"
@@ -405,6 +419,8 @@ const networkOptions = computed(() => [
   { value: null, label: t('flowNetwork') + ': ' + t('all') },
   { value: 'internal', label: t('flowInternal') },
   { value: 'external', label: t('flowExternal') },
+  { value: 'inbound', label: t('flowInbound') },
+  { value: 'outbound', label: t('flowOutbound') },
 ])
 
 const isInternalEndpoint = (endpoint: string): boolean | null => {
@@ -433,15 +449,41 @@ const isInternalEndpoint = (endpoint: string): boolean | null => {
   }
 }
 
-const matchesNetwork = (row: Flow, network: string) => {
-  // NAT may change addresses between directions. An internal flow must have
-  // only internal endpoints; any external endpoint makes it an external flow.
-  const endpoints = directions
-    .flatMap((name) => [row[name].src, row[name].dst])
-    .map(isInternalEndpoint)
-  return network === 'internal'
-    ? endpoints.every((value) => value === true)
-    : endpoints.some((value) => value === false)
+type Network = 'internal' | 'inbound' | 'outbound' | 'external' | 'unknown'
+
+const classifyNetwork = (row: Flow): Network => {
+  // The original source is the initiator before SNAT. The reply source is the
+  // actual receiver after DNAT. This accounts for translations on both sides
+  // without mistaking a hairpin NAT's public address for an external endpoint.
+  const source = isInternalEndpoint(row.original.src)
+  const destination = isInternalEndpoint(row.reply.src)
+  if (source === null || destination === null) return 'unknown'
+  if (source && destination) return 'internal'
+  if (!source && destination) return 'inbound'
+  if (source && !destination) return 'outbound'
+  return 'external'
+}
+const networks = computed(() => new Map(rows.value.map((row) => [row, classifyNetwork(row)])))
+const networkLabel = (row: Flow) => {
+  const network = networks.value.get(row)
+  switch (network) {
+    case 'internal':
+      return t('flowInternal')
+    case 'inbound':
+      return t('flowInbound')
+    case 'outbound':
+      return t('flowOutbound')
+    case 'external':
+      return t('flowExternal')
+    default:
+      return ''
+  }
+}
+const matchesNetwork = (row: Flow, filter: string) => {
+  const network = networks.value.get(row)
+  return filter === 'external'
+    ? network !== 'internal' && network !== 'unknown'
+    : network === filter
 }
 
 const filteredRows = computed(() => {

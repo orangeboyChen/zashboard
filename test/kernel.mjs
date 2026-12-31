@@ -103,7 +103,7 @@ try {
       if (tableMode) assert.ok(proxyMetrics)
       await page.evaluate('document.fonts.ready.then(()=>true)')
       await clickVisible(page, '[data-kernel-tab]')
-      await expectCount(page, 5)
+      await expectCount(page, 6)
       assert.equal(
         await page.evaluate("document.body.innerText.includes('Partial snapshot')"),
         false,
@@ -112,7 +112,7 @@ try {
         await page.evaluate(`(() => {
           const flow = document.querySelector('[data-kernel-flow]')
           return !!flow && !flow.innerText.includes('ESTABLISHED') &&
-            flow.innerText.includes('1602') && flow.innerText.includes('203.0.113.3') &&
+            flow.innerText.includes('1602') && flow.innerText.includes('10.0.0.3') &&
             flow.innerText.includes('25 B/s') && flow.innerText.includes('0 B/s')
         })()`),
         true,
@@ -131,9 +131,9 @@ try {
         right: [...flow.querySelectorAll('[data-flow-right]')].map(el => el.innerText.trim()),
       })))`)
       assert.deepEqual(endpoints, [
-        { left: ['192.0.2.1:30725'], right: ['198.51.100.2:12011', '203.0.113.3:12011'] },
+        { left: ['192.0.2.1:30725'], right: ['198.51.100.2:12011', '10.0.0.3:12011'] },
         { left: ['10.0.0.1:50100'], right: ['192.168.0.2:443'] },
-        { left: ['10.0.0.7:50101', '203.0.113.8:50101'], right: ['172.16.0.6:443'] },
+        { left: ['10.0.0.7:50101', '203.0.113.8:50101'], right: ['198.51.100.6:443'] },
       ])
       if (tableMode) {
         const metrics = await page.evaluateJson(`(() => {
@@ -198,15 +198,15 @@ try {
       await search(page, 'unmatched-address')
       await expectCount(page, 0)
       await clickVisible(page, '[data-kernel-reset]')
-      await expectCount(page, 5)
+      await expectCount(page, 6)
       await selectOption(page, 'nat', 'No NAT')
-      await expectCount(page, 3)
+      await expectCount(page, 4)
       await selectOption(page, 'state', 'No state')
-      await expectCount(page, 3)
+      await expectCount(page, 4)
       await search(page, '[')
-      await expectCount(page, 3) // Invalid regex matches the proxy page's behavior.
+      await expectCount(page, 4) // Invalid regex matches the proxy page's behavior.
       await clickVisible(page, '[data-kernel-reset]')
-      await expectCount(page, 5)
+      await expectCount(page, 6)
       await selectOption(page, 'network', 'Internal')
       await expectCount(page, 2)
       assert.equal(
@@ -216,7 +216,7 @@ try {
         true,
       )
       await selectOption(page, 'network', 'External')
-      await expectCount(page, 3)
+      await expectCount(page, 4)
       assert.equal(
         await page.evaluate(
           "[...document.querySelectorAll('[data-kernel-flow]')].some(el=>el.innerText.includes('10.0.0.7'))",
@@ -229,13 +229,33 @@ try {
         ),
         true,
       )
+      assert.deepEqual(
+        await page.evaluateJson(
+          `JSON.stringify([...document.querySelectorAll('[data-flow-network]')].map(el=>el.innerText.trim()))`,
+        ),
+        ['Inbound', 'Outbound', 'Outbound', 'External'],
+      )
+      await selectOption(page, 'network', 'Inbound')
+      await expectCount(page, 1)
+      assert.equal(
+        await page.evaluate("document.querySelector('[data-flow-network]').innerText.trim()"),
+        'Inbound',
+      )
+      await selectOption(page, 'network', 'Outbound')
+      await expectCount(page, 2)
+      assert.deepEqual(
+        await page.evaluateJson(
+          `JSON.stringify([...document.querySelectorAll('[data-flow-network]')].map(el=>el.innerText.trim()))`,
+        ),
+        ['Outbound', 'Outbound'],
+      )
       if (process.env.KERNEL_SCREENSHOTS) {
         await page.screenshot(
           `${process.env.KERNEL_SCREENSHOTS}/filtered-${width}-${mode || 'auto'}-${theme || 'light'}.png`,
         )
       }
       await clickVisible(page, '[data-kernel-reset]')
-      await expectCount(page, 5)
+      await expectCount(page, 6)
       if (process.env.KERNEL_SCREENSHOTS) {
         await page.screenshot(
           `${process.env.KERNEL_SCREENSHOTS}/kernel-${width}-${mode || 'auto'}-${theme || 'light'}.png`,

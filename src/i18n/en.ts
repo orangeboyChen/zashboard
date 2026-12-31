@@ -17,6 +17,8 @@ const en = {
   flowNetwork: 'Network',
   flowInternal: 'Internal',
   flowExternal: 'External',
+  flowInbound: 'Inbound',
+  flowOutbound: 'Outbound',
   flowNoNat: 'No NAT',
   flowNoState: 'No state',
   flowConnection: 'Connection',

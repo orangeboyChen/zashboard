@@ -1,7 +1,9 @@
 <template>
-  <div class="grid grid-cols-[1fr_auto_1fr] grid-rows-2 items-center gap-x-2">
+  <div
+    class="grid grid-cols-[minmax(0,max-content)_auto_minmax(0,max-content)] grid-rows-2 items-center justify-start gap-x-2"
+  >
     <span
-      class="col-start-1 row-start-1"
+      class="col-start-1 row-start-1 text-right"
       :class="sameLeft && 'row-span-2'"
       data-flow-left
     >
@@ -12,7 +14,7 @@
     </span>
     <span
       v-if="!sameLeft"
-      class="col-start-1 row-start-2"
+      class="col-start-1 row-start-2 text-right"
       data-flow-left
     >
       <HighlightText
@@ -43,7 +45,7 @@
       />
     </span>
     <span
-      class="col-start-3 row-start-1 text-right"
+      class="col-start-3 row-start-1"
       :class="sameRight && 'row-span-2'"
       data-flow-right
     >
@@ -54,7 +56,7 @@
     </span>
     <span
       v-if="!sameRight"
-      class="col-start-3 row-start-2 text-right"
+      class="col-start-3 row-start-2"
       data-flow-right
     >
       <HighlightText

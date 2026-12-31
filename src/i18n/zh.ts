@@ -19,6 +19,8 @@ const zh: LANG_MESSAGE = {
   flowNetwork: '网络',
   flowInternal: '内网',
   flowExternal: '外网',
+  flowInbound: '进站',
+  flowOutbound: '出站',
   flowNoNat: '无 NAT',
   flowNoState: '无状态',
   flowConnection: '连接',

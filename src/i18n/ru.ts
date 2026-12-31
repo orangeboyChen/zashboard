@@ -19,6 +19,8 @@ const ru: LANG_MESSAGE = {
   flowNetwork: 'Сеть',
   flowInternal: 'Внутренняя',
   flowExternal: 'Внешняя',
+  flowInbound: 'Входящий',
+  flowOutbound: 'Исходящий',
   flowNoNat: 'Без NAT',
   flowNoState: 'Без состояния',
   flowConnection: 'Соединение',

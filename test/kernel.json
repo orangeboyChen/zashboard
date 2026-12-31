@@ -14,7 +14,7 @@
         "bytesPerSecond": 25
       },
       "reply": {
-        "src": "203.0.113.3:12011",
+        "src": "10.0.0.3:12011",
         "dst": "192.0.2.1:30725",
         "packets": "2125",
         "bytes": "514336",
@@ -50,13 +50,13 @@
       "snat": true,
       "original": {
         "src": "10.0.0.7:50101",
-        "dst": "172.16.0.6:443",
+        "dst": "198.51.100.6:443",
         "packets": "10",
         "bytes": "800",
         "bytesPerSecond": 0
       },
       "reply": {
-        "src": "172.16.0.6:443",
+        "src": "198.51.100.6:443",
         "dst": "203.0.113.8:50101",
         "packets": "8",
         "bytes": "640",
@@ -103,6 +103,27 @@
         "packets": "8",
         "bytes": "640",
         "bytesPerSecond": 1
+      }
+    },
+    {
+      "protocol": "udp",
+      "zone": 0,
+      "state": "",
+      "dnat": false,
+      "snat": false,
+      "original": {
+        "src": "192.0.2.9:50104",
+        "dst": "203.0.113.10:443",
+        "packets": "2",
+        "bytes": "200",
+        "bytesPerSecond": 0
+      },
+      "reply": {
+        "src": "203.0.113.10:443",
+        "dst": "192.0.2.9:50104",
+        "packets": "1",
+        "bytes": "100",
+        "bytesPerSecond": 0
       }
     }
   ],
