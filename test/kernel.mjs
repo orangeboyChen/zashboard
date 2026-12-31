@@ -117,11 +117,31 @@ try {
         })()`),
         true,
       )
+      assert.equal(
+        await page.evaluate(`(() => {
+          const flow = document.querySelector('[data-kernel-flow]')
+          return [...flow.querySelectorAll('[data-kernel-endpoints] [role="img"]')].map(el => el.getAttribute('aria-label')).join(',') === 'Original,Reply' &&
+            !flow.innerText.includes('Original') && !flow.innerText.includes('Reply')
+        })()`),
+        true,
+      )
+      const endpoints =
+        await page.evaluateJson(`JSON.stringify([...document.querySelectorAll('[data-kernel-flow]')].slice(0,3).map(flow => ({
+        left: [...flow.querySelectorAll('[data-flow-left]')].map(el => el.innerText.trim()),
+        right: [...flow.querySelectorAll('[data-flow-right]')].map(el => el.innerText.trim()),
+      })))`)
+      assert.deepEqual(endpoints, [
+        { left: ['192.0.2.1:30725'], right: ['198.51.100.2:12011', '203.0.113.3:12011'] },
+        { left: ['10.0.0.1:50100'], right: ['192.168.0.2:443'] },
+        { left: ['10.0.0.7:50101', '203.0.113.8:50101'], right: ['172.16.0.6:443'] },
+      ])
       if (tableMode) {
         const metrics = await page.evaluateJson(`(() => {
           const table = document.querySelector('[data-kernel-table]')
           const groups = [...table.querySelectorAll('[data-kernel-flow]')]
+          const headers = [...table.querySelectorAll('th')].map(th => th.innerText.trim())
           return JSON.stringify({
+            headers,
             stripes: groups.map(group => [...group.rows].map(row => getComputedStyle(row).backgroundColor)),
             font: getComputedStyle(groups[0].rows[0].cells[0]).fontSize,
             height: groups[0].rows[0].getBoundingClientRect().height,
@@ -130,6 +150,14 @@ try {
           })
         })()`)
         const proxy = JSON.parse(proxyMetrics)
+        assert.deepEqual(metrics.headers, [
+          'Protocol',
+          'NAT',
+          'Connection',
+          'Traffic',
+          'Packets',
+          'Rate',
+        ])
         assert.equal(metrics.font, proxy.font)
         assert.equal(metrics.headFont, proxy.headFont)
         assert.equal(metrics.height, proxy.height)

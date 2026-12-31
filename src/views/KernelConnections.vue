@@ -115,9 +115,7 @@
                 <tr>
                   <th scope="col">{{ t('flowProtocol') }}</th>
                   <th scope="col">NAT</th>
-                  <th scope="col">{{ t('flowDirection') }}</th>
-                  <th scope="col">{{ t('flowSource') }}</th>
-                  <th scope="col">{{ t('flowDestination') }}</th>
+                  <th scope="col">{{ t('flowConnection') }}</th>
                   <th
                     v-for="label in labels"
                     :key="label"
@@ -130,7 +128,7 @@
               <tbody v-if="!filteredRows.length">
                 <tr>
                   <td
-                    colspan="8"
+                    colspan="6"
                     class="text-base-content/50 h-90"
                   >
                     <div
@@ -190,20 +188,20 @@
                         :filter="search"
                       />
                     </td>
+                    <td
+                      rowspan="2"
+                      class="py-0! text-sm whitespace-nowrap"
+                    >
+                      <KernelFlowEndpoints
+                        class="min-w-80"
+                        data-kernel-endpoints
+                        :style="{ height: (tableSize === TABLE_SIZE.LARGE ? 80 : 72) + 'px' }"
+                        :original="row.original"
+                        :reply="row.reply"
+                        :filter="search"
+                      />
+                    </td>
                   </template>
-                  <td class="text-base-content/60 text-sm whitespace-nowrap">{{ t(name) }}</td>
-                  <td class="text-sm whitespace-nowrap">
-                    <HighlightText
-                      :text="row[name].src"
-                      :filter="search"
-                    />
-                  </td>
-                  <td class="text-sm whitespace-nowrap">
-                    <HighlightText
-                      :text="row[name].dst"
-                      :filter="search"
-                    />
-                  </td>
                   <td
                     v-for="(value, i) in counters(row[name])"
                     :key="i"
@@ -256,35 +254,42 @@
                 >{{ t('flowZone') }} {{ row.zone }}</span
               >
             </div>
-            <div
-              v-for="name in directions"
-              :key="name"
-              class="mt-3"
-            >
-              <div class="text-primary text-xs font-medium">{{ t(name) }}</div>
-              <div class="flex items-center justify-between gap-1 py-1 wrap-anywhere">
+            <KernelFlowEndpoints
+              class="mt-3 min-h-12 wrap-anywhere"
+              :original="row.original"
+              :reply="row.reply"
+              :filter="search"
+              data-kernel-endpoints
+            />
+            <div class="mt-2 grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-x-2 gap-y-1">
+              <span />
+              <span
+                v-for="label in labels"
+                :key="label"
+                class="text-base-content/55 text-xs"
+              >
+                {{ t(label) }}
+              </span>
+              <template
+                v-for="name in directions"
+                :key="name"
+              >
                 <span
-                  ><HighlightText
-                    :text="row[name].src"
-                    :filter="search"
-                /></span>
-                <ArrowRightIcon class="size-4 shrink-0 opacity-50" />
-                <span class="text-right"
-                  ><HighlightText
-                    :text="row[name].dst"
-                    :filter="search"
-                /></span>
-              </div>
-              <div class="grid grid-cols-3 gap-1">
-                <div
+                  class="text-base-content/60"
+                  :title="t(name)"
+                >
+                  <component
+                    :is="name === 'original' ? ArrowRightIcon : ArrowLeftIcon"
+                    class="size-4"
+                    :aria-label="t(name)"
+                  />
+                </span>
+                <span
                   v-for="(value, i) in counters(row[name])"
                   :key="i"
-                  class="flex flex-col last:text-right even:text-center"
+                  >{{ value }}</span
                 >
-                  <span class="text-base-content/55 text-xs">{{ t(labels[i]) }}</span
-                  >{{ value }}
-                </div>
-              </div>
+              </template>
             </div>
           </article>
         </template>
@@ -299,9 +304,16 @@ import { TABLE_SIZE } from '@/constant'
 import TextInput from '@/components/common/TextInput.vue'
 import SelectInput from '@/components/common/SelectInput.vue'
 import HighlightText from '@/components/common/HighlightText.vue'
+import KernelFlowEndpoints from '@/components/connections/KernelFlowEndpoints.vue'
 import { toSearchRegex } from '@/helper/search'
 import * as ipaddr from 'ipaddr.js'
-import { ArrowRightIcon, CircleStackIcon, FunnelIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CircleStackIcon,
+  FunnelIcon,
+  XMarkIcon,
+} from '@heroicons/vue/24/outline'
 import { useI18n } from 'vue-i18n'
 import { prettyBytesHelper, getBackendProbeUrl, getSingboxSecret } from '@/helper/utils'
 import { activeBackend } from '@/store/setup'
